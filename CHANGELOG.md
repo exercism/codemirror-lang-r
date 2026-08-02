@@ -1,0 +1,16 @@
+## 0.1.0 (2026-08-02)
+
+### First release
+
+R language support: a Lezer grammar ported from R's own `gram.y`, plus
+highlighting, folding, indentation and completion.
+
+CodeMirror has never shipped R. What stands in for it is the stream mode
+carried over from CodeMirror 5, which colours a keyword list and builds no
+tree. The one other Lezer grammar on npm reads 28% of real R, having no unary
+minus, no `<` or `>`, no `:`, no `|>`, no `%in%`, no braceless body, no `\(x)`
+and no raw string.
+
+The grammar was developed against 2 322 files from R itself, ggplot2, dplyr,
+tidyr, data.table, shiny, testthat and devtools, of which 99.70% parse with no
+error node. The seven that do not are not R.

@@ -1,0 +1,175 @@
+# Arithmetic binds the way R says it does
+
+a + b * c
+-2^2
+(a + b) * c
+a %% b
+1:n - 1
+
+==>
+
+Program(BinaryExpression(Identifier, ArithOp("+"),
+  BinaryExpression(Identifier, ArithOp("*"), Identifier)),
+  UnaryExpression(ArithOp("-"), BinaryExpression(Number, ArithOp("^"),
+  Number)), BinaryExpression(ParenExpression("(",
+  BinaryExpression(Identifier, ArithOp("+"), Identifier), ")"), ArithOp("*"),
+  Identifier), BinaryExpression(Identifier, SpecialOp, Identifier),
+  BinaryExpression(BinaryExpression(Number, RangeOp(":"), Identifier),
+  ArithOp("-"), Number))
+
+# Comparison, logic and the two widths of each
+
+a == b & c != d
+a < b && !(c > d)
+a | b || c
+
+==>
+
+Program(BinaryExpression(BinaryExpression(Identifier, CompareOp, Identifier),
+  LogicOp("&"), BinaryExpression(Identifier, CompareOp, Identifier)),
+  BinaryExpression(BinaryExpression(Identifier, CompareOp, Identifier),
+  LogicOp("&&"), UnaryExpression(LogicOp("!"), ParenExpression("(",
+  BinaryExpression(Identifier, CompareOp, Identifier), ")"))),
+  BinaryExpression(BinaryExpression(Identifier, LogicOp("|"), Identifier),
+  LogicOp("||"), Identifier))
+
+# The operators a package may invent
+
+x %in% y
+x %o% y
+df %>% filter(a) %>% pull(b)
+df |> subset(a > 1)
+mtcars |> nrow()
+
+==>
+
+Program(BinaryExpression(Identifier, SpecialOp, Identifier),
+  BinaryExpression(Identifier, SpecialOp, Identifier),
+  BinaryExpression(BinaryExpression(Identifier, SpecialOp,
+  CallExpression(Identifier, ArgList("(", Identifier, ")"))), SpecialOp,
+  CallExpression(Identifier, ArgList("(", Identifier, ")"))),
+  BinaryExpression(Identifier, PipeOp("|>"), CallExpression(Identifier,
+  ArgList("(", BinaryExpression(Identifier, CompareOp, Number), ")"))),
+  BinaryExpression(Identifier, PipeOp("|>"), CallExpression(Identifier,
+  ArgList("(", ")"))))
+
+# Calls, with named and empty arguments
+
+f()
+f(a, b = 2, ...)
+f(a, )
+plot(x, y, main = "t", col = "red")
+
+==>
+
+Program(CallExpression(Identifier, ArgList("(", ")")),
+  CallExpression(Identifier, ArgList("(", Identifier, ",",
+  NamedArg(ArgName(Identifier), ArgOp("="), Number), ",", Dots, ")")),
+  CallExpression(Identifier, ArgList("(", Identifier, ",", ")")),
+  CallExpression(Identifier, ArgList("(", Identifier, ",", Identifier, ",",
+  NamedArg(ArgName(Identifier), ArgOp("="), String(DoubleStart,
+  DoubleContent, DoubleEnd)), ",", NamedArg(ArgName(Identifier), ArgOp("="),
+  String(DoubleStart, DoubleContent, DoubleEnd)), ")")))
+
+# Subscripts
+
+x[1]
+x[, 1]
+x[[i]]
+m[i, j]
+lst[["a"]][[1]]
+df[df$a > 1, c("b", "c")]
+
+==>
+
+Program(SubsetExpression(Identifier, "[", Number, "]"),
+  SubsetExpression(Identifier, "[", ",", Number, "]"),
+  Subset2Expression(Identifier, "[[", Identifier, "]", "]"),
+  SubsetExpression(Identifier, "[", Identifier, ",", Identifier, "]"),
+  Subset2Expression(Subset2Expression(Identifier, "[[", String(DoubleStart,
+  DoubleContent, DoubleEnd), "]", "]"), "[[", Number, "]", "]"),
+  SubsetExpression(Identifier, "[",
+  BinaryExpression(DollarExpression(Identifier, DollarOp("$"),
+  PropertyName(Identifier)), CompareOp, Number), ",",
+  CallExpression(Identifier, ArgList("(", String(DoubleStart, DoubleContent,
+  DoubleEnd), ",", String(DoubleStart, DoubleContent, DoubleEnd), ")")),
+  "]"))
+
+# Names reached through a package, a list or a slot
+
+stats::median(x)
+utils:::.getHelpFile
+obj$field
+obj$fn(1)
+obj@slot
+`odd name`$`another`
+
+==>
+
+Program(CallExpression(NamespaceExpression(PackageName(Identifier),
+  NamespaceOp("::"), Identifier), ArgList("(", Identifier, ")")),
+  NamespaceExpression(PackageName(Identifier), NamespaceOp(":::"),
+  Identifier), DollarExpression(Identifier, DollarOp("$"),
+  PropertyName(Identifier)), CallExpression(DollarExpression(Identifier,
+  DollarOp("$"), PropertyName(Identifier)), ArgList("(", Number, ")")),
+  DollarExpression(Identifier, DollarOp("@"), PropertyName(Identifier)),
+  DollarExpression(BacktickName, DollarOp("$"), PropertyName(BacktickName)))
+
+# Formulas
+
+y ~ x
+~ x + 0
+lm(y ~ poly(x, 2), data = d)
+
+==>
+
+Program(BinaryExpression(Identifier, FormulaOp("~"), Identifier),
+  UnaryExpression(FormulaOp("~"), BinaryExpression(Identifier, ArithOp("+"),
+  Number)), CallExpression(Identifier, ArgList("(",
+  BinaryExpression(Identifier, FormulaOp("~"), CallExpression(Identifier,
+  ArgList("(", Identifier, ",", Number, ")"))), ",",
+  NamedArg(ArgName(Identifier), ArgOp("="), Identifier), ")")))
+
+# Numbers
+
+1
+1.5
+.5
+1e-3
+0x1fL
+2L
+3i
+1e3L
+
+==>
+
+Program(Number, Number, Number, Number, Integer, Integer, Complex, Integer)
+
+# Constants
+
+TRUE
+FALSE
+NULL
+NA
+NA_character_
+Inf
+NaN
+
+==>
+
+Program(Boolean, Boolean, Null, NA, NA, Special, Special)
+
+# Dots and the placeholder
+
+function(...) list(...)
+..1
+...length()
+x |> f(y = _)
+
+==>
+
+Program(FunctionDefinition(function, ParamList("(", Param(ParamName(Dots)),
+  ")"), CallExpression(Identifier, ArgList("(", Dots, ")"))), Identifier,
+  CallExpression(Identifier, ArgList("(", ")")), BinaryExpression(Identifier,
+  PipeOp("|>"), CallExpression(Identifier, ArgList("(",
+  NamedArg(ArgName(Identifier), ArgOp("="), Placeholder), ")"))))

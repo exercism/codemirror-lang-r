@@ -1,0 +1,141 @@
+# A line break ends a finished expression
+
+x <- 1
+-2
+
+==>
+
+Program(Assignment(AssignTarget(Identifier), LeftAssignOp("<-"), Number),
+  UnaryExpression(ArithOp("-"), Number))
+
+# A line break inside an unfinished expression does not
+
+total <- 1 +
+  2
+long <- f(a,
+          b)
+
+==>
+
+Program(Assignment(AssignTarget(Identifier), LeftAssignOp("<-"),
+  BinaryExpression(Number, ArithOp("+"), Number)),
+  Assignment(AssignTarget(Identifier), LeftAssignOp("<-"),
+  CallExpression(Identifier, ArgList("(", Identifier, ",", Identifier,
+  ")"))))
+
+# Semicolons separate as well, and may stand alone
+
+a <- 1; b <- 2;
+;
+
+==>
+
+Program(Assignment(AssignTarget(Identifier), LeftAssignOp("<-"), Number),
+  ";", Assignment(AssignTarget(Identifier), LeftAssignOp("<-"), Number), ";",
+  ";")
+
+# Every way R has of assigning
+
+x <- 1
+x <<- 1
+x = 1
+1 -> x
+1 ->> x
+dt[, y := 2]
+
+==>
+
+Program(Assignment(AssignTarget(Identifier), LeftAssignOp("<-"), Number),
+  Assignment(AssignTarget(Identifier), LeftAssignOp("<<-"), Number),
+  Assignment(AssignTarget(Identifier), EqAssignOp("="), Number),
+  Assignment(Number, RightAssignOp("->"), AssignTarget(Identifier)),
+  Assignment(Number, RightAssignOp("->>"), AssignTarget(Identifier)),
+  SubsetExpression(Identifier, "[", ",", Assignment(AssignTarget(Identifier),
+  LeftAssignOp(":="), Number), "]"))
+
+# A function is a value with a name
+
+square <- function(x) x^2
+add <- function(x, y = 1, ...) {
+  x + y
+}
+short <- \(x) x + 1
+
+==>
+
+Program(Assignment(AssignTarget(Identifier), LeftAssignOp("<-"),
+  FunctionDefinition(function, ParamList("(", Param(ParamName(Identifier)),
+  ")"), BinaryExpression(Identifier, ArithOp("^"), Number))),
+  Assignment(AssignTarget(Identifier), LeftAssignOp("<-"),
+  FunctionDefinition(function, ParamList("(", Param(ParamName(Identifier)),
+  ",", Param(ParamName(Identifier), DefaultOp("="), Number), ",",
+  Param(ParamName(Dots)), ")"), Block("{", BinaryExpression(Identifier,
+  ArithOp("+"), Identifier), "}"))), Assignment(AssignTarget(Identifier),
+  LeftAssignOp("<-"), FunctionDefinition(Lambda("\\"), ParamList("(",
+  Param(ParamName(Identifier)), ")"), BinaryExpression(Identifier,
+  ArithOp("+"), Number))))
+
+# Conditions
+
+if (x > 0) "positive" else "other"
+if (a) {
+  b
+} else if (c) {
+  d
+} else {
+  e
+}
+
+==>
+
+Program(IfExpression(if, "(", BinaryExpression(Identifier, CompareOp,
+  Number), ")", String(DoubleStart, DoubleContent, DoubleEnd), else,
+  String(DoubleStart, DoubleContent, DoubleEnd)), IfExpression(if, "(",
+  Identifier, ")", Block("{", Identifier, "}"), else, IfExpression(if, "(",
+  Identifier, ")", Block("{", Identifier, "}"), else, Block("{", Identifier,
+  "}"))))
+
+# A body may stand on its own line
+
+if (n > 0)
+  "some"
+else
+  "none"
+
+==>
+
+Program(IfExpression(if, "(", BinaryExpression(Identifier, CompareOp,
+  Number), ")", String(DoubleStart, DoubleContent, DoubleEnd), else,
+  String(DoubleStart, DoubleContent, DoubleEnd)))
+
+# Loops
+
+for (i in seq_len(10)) print(i)
+while (TRUE) {
+  if (done) break else next
+}
+repeat {
+  x <- x + 1
+}
+
+==>
+
+Program(ForExpression(for, "(", Identifier, in, CallExpression(Identifier,
+  ArgList("(", Number, ")")), ")", CallExpression(Identifier, ArgList("(",
+  Identifier, ")"))), WhileExpression(while, "(", Boolean, ")", Block("{",
+  IfExpression(if, "(", Identifier, ")", BreakExpression(break), else,
+  NextExpression(next)), "}")), RepeatExpression(repeat, Block("{",
+  Assignment(AssignTarget(Identifier), LeftAssignOp("<-"),
+  BinaryExpression(Identifier, ArithOp("+"), Number)), "}")))
+
+# Comments
+
+  # an ordinary comment
+  #' @param x a number
+  f <- function(x) x
+
+==>
+
+Program(LineComment, DocComment, Assignment(AssignTarget(Identifier),
+  LeftAssignOp("<-"), FunctionDefinition(function, ParamList("(",
+  Param(ParamName(Identifier)), ")"), Identifier)))

@@ -1,0 +1,59 @@
+# Both quotes, and the other one inside
+
+"double"
+'single'
+"it's here"
+'say "so"'
+
+==>
+
+Program(String(DoubleStart, DoubleContent, DoubleEnd), String(SingleStart,
+  SingleContent, SingleEnd), String(DoubleStart, DoubleContent, DoubleEnd),
+  String(SingleStart, SingleContent, SingleEnd))
+
+# Escapes are their own piece of the string
+
+"a\nb"
+"tab\there"
+"é \u{1f600} \x41 \101"
+'\\'
+
+==>
+
+Program(String(DoubleStart, DoubleContent, Escape, DoubleContent, DoubleEnd),
+  String(DoubleStart, DoubleContent, Escape, DoubleContent, DoubleEnd),
+  String(DoubleStart, DoubleContent, Escape, DoubleContent, Escape,
+  DoubleContent, Escape, DoubleEnd), String(SingleStart, Escape, SingleEnd))
+
+# A string may hold a line break
+
+"first
+second"
+
+==>
+
+Program(String(DoubleStart, DoubleContent, DoubleEnd))
+
+# Raw strings hold what they say
+
+r"(a\d+)"
+R"[keep \ this]"
+r"{braces}"
+r"---(one ")" inside)---"
+r'(single flavour)'
+
+==>
+
+Program(RawString, RawString, RawString, RawString, RawString)
+
+# A name in backticks
+
+`if` <- 1
+`weird name`
+list(`a b` = 1)
+
+==>
+
+Program(Assignment(AssignTarget(BacktickName), LeftAssignOp("<-"), Number),
+  BacktickName, CallExpression(Identifier, ArgList("(",
+  NamedArg(ArgName(BacktickName), ArgOp("="), Number), ")")))

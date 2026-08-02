@@ -1,0 +1,346 @@
+// R grammar for the Lezer parser system.
+//
+// R ships its own grammar. `src/main/gram.y` in the R sources is an LALR
+// grammar for the language, which is the same family of parser Lezer generates,
+// so this file is a port rather than a guess: the precedence table below is
+// R's read from the bottom up, and every production has one there it answers
+// to. Where the two differ it is said in a comment and why.
+//
+// Three things about R cannot be written as productions, and they are the only
+// places this file asks tokens.ts for help.
+//
+// **A line break ends an expression when the expression is finished.** R has no
+// statement terminator. `x <- 1` followed by a line holding `-2` is two
+// expressions, and `x <- 1 +` followed by a line holding `2` is one, and the
+// difference is whether what came before could stand alone. That question is
+// the parser's rather than the tokenizer's, so tokens.ts asks it: at a line
+// break it offers a terminator of no width, and the parser takes it only in the
+// states where an expression may end. Inside a bracket no state ever may, which
+// is why an argument list spreads over as many lines as it likes for free.
+//
+// **A raw string carries its own delimiter.** `r"(a\b)"` holds a backslash and
+// ends at `)"`, `r"---(x)---"` ends only at the dashes it opened with, and the
+// number of dashes is not something a regular expression can remember.
+//
+// **A string is cut into pieces.** The escapes inside it are coloured
+// separately, so the tokenizer hands over a start, the runs of text, the
+// escapes and an end. The two quote characters get their own set of tokens
+// each, which is how the tokenizer knows which quote it is looking for without
+// keeping any state of its own.
+//
+// Four decisions about the tree are worth saying out loud.
+//
+// **`=` is not an operator inside a call.** `f(x = 1)` names an argument and
+// `x = 1` on its own line assigns. R keeps the two apart by having two
+// expression levels, one that admits `=` and one that does not, and the level
+// without it is what an argument holds. This file does the same, which is why
+// `expression` and `expressionOrAssign` are separate rules.
+//
+// **The target of an assignment is a node.** `f <- function(x) x` is how nearly
+// every function in R is written, and a highlighter that says nothing about the
+// name has missed the one definition the language has. The left of an
+// assignment is wrapped in `AssignTarget` so that a name standing there can be
+// coloured as a definition and the same name on the right cannot.
+//
+// **An empty argument is an argument.** `x[, 1]` drops a subscript and `f(a, )`
+// is legal, so the argument rule matches the empty string. `f()` is then a call
+// with one empty argument, which is what R's own grammar says it is.
+//
+// **A body is an expression.** `if (a) b else c`, `for (i in x) print(i)` and
+// `function(x) x + 1` all take an expression rather than a block, because in R
+// a block is only an expression that happens to be written in braces.
+
+@precedence {
+  call,
+  ns @left,
+  dollar @left,
+  power @right,
+  unary,
+  range @left,
+  pipebind @left,
+  special @left,
+  times @left,
+  plus @left,
+  compare @left,
+  not,
+  and @left,
+  or @left,
+  formula @left,
+  rightAssign @left,
+  eqAssign @right,
+  assign @right,
+  else @right,
+  if @right,
+  body,
+  help @left
+}
+
+@top Program { Shebang? statement* }
+
+@skip { space | newline | LineComment | DocComment }
+
+statement { expressionOrAssign semi | ";" }
+
+// The level of expression that admits `=` and `?`. R calls it
+// `expr_or_assign_or_help` and allows it at the top of a file, inside braces,
+// inside parentheses and as the body of everything that has one.
+expressionOrAssign {
+  expression |
+  Assignment { AssignTarget !eqAssign EqAssignOp { "=" } expressionOrAssign }
+}
+
+// `?mean` asks for a page of documentation and `class ? method` asks for a
+// method's. Both are expressions to R and stand wherever one may, which is why
+// `!?x` parses and why R's own regression tests hold it.
+HelpExpression {
+  HelpOp !help expression |
+  expression !help HelpOp expression
+}
+
+expression {
+  Identifier |
+  Dots |
+  BacktickName |
+  Placeholder |
+  Number |
+  Integer |
+  Complex |
+  String |
+  RawString |
+  Boolean |
+  Null |
+  NA |
+  Special |
+  Block |
+  ParenExpression |
+  FunctionDefinition |
+  IfExpression |
+  ForExpression |
+  WhileExpression |
+  RepeatExpression |
+  BreakExpression |
+  NextExpression |
+  CallExpression |
+  SubsetExpression |
+  Subset2Expression |
+  NamespaceExpression |
+  DollarExpression |
+  UnaryExpression |
+  BinaryExpression |
+  HelpExpression |
+  Assignment
+}
+
+Block { "{" statement* "}" }
+
+// R's parentheses hold the wider level, so `(x = 1)` parses and assigns.
+ParenExpression { "(" expressionOrAssign ")" }
+
+// `\(x) x` is R 4.1's shorthand and means what `function(x) x` means.
+FunctionDefinition {
+  (kw<"function"> | Lambda { "\\" }) ParamList !body expressionOrAssign
+}
+
+ParamList { "(" (Param ("," Param)*)? ")" }
+
+Param { ParamName { Identifier | Dots | BacktickName } (DefaultOp { "=" } expression)? }
+
+// The condition takes the narrower level: `if (x = 1)` is an error in R, and a
+// grammar that accepted it would read every named argument as an assignment.
+IfExpression {
+  kw<"if"> "(" expression ")" !if expressionOrAssign
+  (!else kw<"else"> expressionOrAssign)?
+}
+
+ForExpression {
+  kw<"for"> "(" (Identifier | Dots | BacktickName) kw<"in"> expression ")" !body expressionOrAssign
+}
+
+WhileExpression { kw<"while"> "(" expression ")" !body expressionOrAssign }
+
+RepeatExpression { kw<"repeat"> !body expressionOrAssign }
+
+BreakExpression { kw<"break"> }
+
+NextExpression { kw<"next"> }
+
+CallExpression { expression !call ArgList }
+
+ArgList { "(" argument ("," argument)* ")" }
+
+SubsetExpression { expression !call "[" argument ("," argument)* "]" }
+
+// `[[` is one token and its close is two, which is how R reads `x[[y[1]]]`
+// without counting brackets.
+Subset2Expression { expression !call "[[" argument ("," argument)* "]" "]" }
+
+argument { NamedArg | expression | () }
+
+NamedArg { ArgName { Identifier | Dots | String | BacktickName | Null } ArgOp { "=" } expression? }
+
+// R's grammar names what may stand either side of `::`, and it is a name or a
+// string rather than an expression. Keeping that restriction is what lets the
+// left be coloured as a package without asking where the call ended.
+NamespaceExpression {
+  PackageName { Identifier | String | BacktickName }
+  !ns NamespaceOp
+  (Identifier | String | BacktickName)
+}
+
+DollarExpression {
+  expression !dollar DollarOp { "$" | "@" }
+  PropertyName { Identifier | String | BacktickName | Dots }
+}
+
+UnaryExpression {
+  (ArithOp { "+" | "-" }) !unary expression |
+  (LogicOp { "!" }) !not expression |
+  (FormulaOp { "~" }) !formula expression
+}
+
+// `**` is `^` spelled the way S spelled it, and R's own lexer turns one into
+// the other. Code old enough to hold it is still in the corpus.
+BinaryExpression {
+  expression !power ArithOp { "^" | "**" } expression |
+  expression !range RangeOp { ":" } expression |
+  expression !pipebind PipeBindOp { "=>" } expression |
+  expression !special (SpecialOp | PipeOp { "|>" }) expression |
+  expression !times ArithOp { "*" | "/" } expression |
+  expression !plus ArithOp { "+" | "-" } expression |
+  expression !compare CompareOp expression |
+  expression !and LogicOp { "&" | "&&" } expression |
+  expression !or LogicOp { "|" | "||" } expression |
+  expression !formula FormulaOp { "~" } expression
+}
+
+Assignment {
+  AssignTarget !assign LeftAssignOp { "<-" | "<<-" | ":=" } expression |
+  expression !rightAssign RightAssignOp { "->" | "->>" } AssignTarget
+}
+
+AssignTarget { expression !eqAssign }
+
+// Every one of these is a reserved word in R, so specializing the name token is
+// safe: no variable is ever called `TRUE`, and `T` is left alone because one
+// may be.
+Boolean { word<"TRUE"> | word<"FALSE"> }
+
+Null { word<"NULL"> }
+
+NA { word<"NA"> | word<"NA_integer_"> | word<"NA_real_"> | word<"NA_character_"> | word<"NA_complex_"> }
+
+Special { word<"Inf"> | word<"NaN"> }
+
+// `...` carries a function's remaining arguments. It is specialized out of the
+// name token rather than written as one of its own, because `...length()` and
+// `...names()` are ordinary names that open the same way and a token would cut
+// them in three.
+Dots { word<"..."> }
+
+kw<term> { @specialize[@name={term}]<Identifier, term> }
+
+word<term> { @specialize<Identifier, term> }
+
+semi { ";" | insertSemi }
+
+// The line break that finished an expression, as a token of no width. Declared
+// in front of the token block so that where it fires it is the only reading:
+// Lezer takes the first tokenizer that produces a usable token, and a line
+// break that ended something in R never also continued it.
+@external tokens insertSemicolon from "./tokens" { insertSemi }
+
+@external tokens strings from "./tokens" {
+  DoubleStart,
+  DoubleContent,
+  DoubleEnd,
+  SingleStart,
+  SingleContent,
+  SingleEnd,
+  Escape,
+  RawString
+}
+
+String {
+  DoubleStart (DoubleContent | Escape)* DoubleEnd |
+  SingleStart (SingleContent | Escape)* SingleEnd
+}
+
+@tokens {
+  space[@export] { $[ \t\u{b}\u{c}\u{a0}\u{feff}]+ }
+
+  newline[@export] { $[\r\n\u{2028}\u{2029}] }
+
+  Shebang { "#!" ![\n]* }
+
+  // `#'` opens a roxygen block, which is R's doc comment: the argument list and
+  // the description of nearly every published function is written in one.
+  DocComment[@export] { "#'" ![\n]* }
+
+  LineComment[@export,isolate] { "#" ![\n]* }
+
+  @precedence { Shebang, DocComment, LineComment }
+
+  // R takes its idea of a letter from the locale, so anything above the Latin-1
+  // punctuation may stand in a name. The two holes are the separators the skip
+  // rule above already claimed.
+  letter { @asciiLetter | $[\u{a1}-\u{2027}] | $[\u{202a}-\u{fefe}] | $[\u{ff00}-\u{10ffff}] }
+
+  nameChar { letter | @digit | "." | "_" }
+
+  // A name may open with a dot, and `.` on its own is a name as well. Half the
+  // code written against magrittr's pipe passes it as an argument.
+  Identifier { letter nameChar* | "." nameChar* }
+
+  BacktickName { "`" (![\\`] | "\\" _)* "`" }
+
+  Placeholder { "_" }
+
+  digits { @digit+ }
+
+  hex { $[0-9a-fA-F] }
+
+  exponent { $[eE] $[+\-]? digits }
+
+  number {
+    ("0x" | "0X") hex+ ("." hex*)? ($[pP] $[+\-]? digits)? |
+    digits ("." @digit*)? exponent? |
+    "." digits exponent?
+  }
+
+  Number { number }
+
+  Integer { number "L" }
+
+  Complex { number "i" }
+
+  @precedence { Integer, Complex, Number, Identifier }
+
+  // `%%`, `%/%` and `%in%` are R's own and `%>%` is magrittr's, and the
+  // language draws no line between them: anything between two percent signs is
+  // an infix operator, and a package may define one.
+  SpecialOp { "%" ![%\n]* "%" }
+
+  CompareOp { "==" | "!=" | "<=" | ">=" | "<" | ">" }
+
+  "<-" "<<-" "->" "->>" "=" "=>" "|>" "!" "&" "&&" "|" "||" "~"
+  ":" "::" ":::" ":=" "$" "@" "^" "**" "*" "/" "+" "-" "\\" ";" ","
+  "(" ")" "[" "[[" "]" "{" "}"
+
+  @precedence { "<<-", "<-", CompareOp }
+  @precedence { "->>", "->", "-" }
+  @precedence { "=>", CompareOp, "=" }
+  @precedence { ":::", "::", ":=", ":" }
+  @precedence { "&&", "&" }
+  @precedence { "||", "|>", "|" }
+  @precedence { "[[", "[" }
+  @precedence { "**", "*" }
+  @precedence { CompareOp, "!" }
+}
+
+NamespaceOp { "::" | ":::" }
+
+HelpOp { "?" }
+
+@context trackNewline from "./tokens"
+
+@detectDelim
