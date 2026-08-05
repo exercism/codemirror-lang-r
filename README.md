@@ -87,6 +87,6 @@ npm run corpus -- path/to/code # error nodes over a directory of real R files
 ```
 
 No corpus ships with the package, because none of that code is ours to
-redistribute. `test/corpus.ts` takes a directory and reports the share of files
+redistribute. `npm run corpus` takes a directory and reports the share of files
 that parse with no error node, grouped by directory so that a project which
 drags the total down names itself.
