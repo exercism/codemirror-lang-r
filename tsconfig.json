@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "noEmitOnError": true
   },
-  "include": ["src/r.ts", "src/tokens.ts", "src/parser.d.ts", "src/parser.terms.d.ts"]
+  "include": ["src/r.ts", "src/complete.ts", "src/tokens.ts", "src/parser.d.ts", "src/parser.terms.d.ts"]
 }

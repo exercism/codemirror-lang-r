@@ -10,6 +10,7 @@ import {
 } from "@codemirror/language"
 import {styleTags, tags as t} from "@lezer/highlight"
 import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {localCompletionSource, outsideLiterals, snippets} from "./complete.js"
 
 const bracketed = "ArgList ParamList ParenExpression"
 
@@ -131,16 +132,42 @@ const functions = [
   "suppressWarnings", "suppressMessages", "Recall", "missing", "nargs",
   "environment", "new.env", "get", "exists", "assign", "rm", "ls",
   "UseMethod", "NextMethod", "setClass", "setGeneric", "setMethod", "new",
-  "R6Class", "switch", "ifelse", "vapply", "nlevels", "rapply"
-].map(label => ({label, type: "function"}))
+  "R6Class", "switch", "ifelse", "nlevels", "rapply", "return", "numeric",
+  "character", "logical", "integer", "double", "append", "unname", "strrep",
+  "utf8ToInt", "intToUtf8", "chartr", "casefold", "charToRaw", "rawToChar",
+  "strtoi", "bitwAnd", "bitwOr", "bitwXor", "bitwNot", "bitwShiftL",
+  "bitwShiftR", "intToBits", "as.hexmode", "as.roman", "choose", "factorial",
+  "trunc", "sign", "pmin", "pmax", "cumprod", "cummax", "cummin", "rank",
+  "duplicated", "anyDuplicated", "is.element", "isTRUE", "isFALSE", "xor",
+  "nchar", "typeof", "mode", "is.list", "is.vector", "is.integer",
+  "is.double", "as.list", "as.vector", "as.double", "row.names", "rowSums",
+  "colSums", "rowMeans", "colMeans", "diag", "Re", "Im", "Mod", "Conj",
+  "regexpr", "gregexpr", "regexec", "sprintf", "toString", "Negate", "Find",
+  "Position", "identity", "Vectorize", "local", "vapply", "mapply",
+  "conditionMessage", "simpleError", "warningCondition", "errorCondition",
+  "as.Date", "as.POSIXct", "as.POSIXlt", "difftime", "strftime", "strptime",
+  "weekdays", "months", "ISOdate", "ISOdatetime", "nchar", "max", "min",
+  "emptyenv", "globalenv", "sys.function", "match.arg", "is.environment"
+].filter((label, i, all) => all.indexOf(label) == i).map(label => ({label, type: "function"}))
 
-/// Autocompletion for R's reserved words and the part of base R that is reached
-/// for often enough to be worth proposing.
-export const rCompletion: CompletionSource = completeFromList([...keywords, ...functions])
+const constants = [
+  "T", "F", "pi", "letters", "LETTERS", "month.name", "month.abb"
+].map(label => ({label, type: "constant"}))
 
-/// R language support, with completion for the reserved words and base R.
+/// Autocompletion for R's reserved words, the snippets, and the part of base R
+/// that is reached for often enough to be worth proposing. It offers nothing
+/// inside strings and comments.
+export const rCompletion: CompletionSource = outsideLiterals(
+  completeFromList([...snippets, ...keywords, ...functions, ...constants])
+)
+
+/// R language support, with completion for the reserved words, snippets, base R
+/// and the names assigned in the file.
 export function r() {
-  return new LanguageSupport(rLanguage, [rLanguage.data.of({autocomplete: rCompletion})])
+  return new LanguageSupport(rLanguage, [
+    rLanguage.data.of({autocomplete: rCompletion}),
+    rLanguage.data.of({autocomplete: localCompletionSource})
+  ])
 }
 
-export {parser}
+export {parser, localCompletionSource, snippets}
