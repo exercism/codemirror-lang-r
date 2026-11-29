@@ -39,6 +39,12 @@ platform, where it colours the editor people solve puzzles in.
 This code is released under an
 [MIT license](https://codeberg.org/reeven/codemirror-lang-r/src/branch/master/LICENSE).
 
+## Install
+
+```bash
+npm install @exercism/codemirror-lang-r
+```
+
 ## Usage
 
 ```javascript
@@ -99,14 +105,10 @@ the escapes and an end. Each quote character has its own set of those tokens,
 which is how the tokenizer knows what it is looking for without keeping any
 state.
 
-## Testing
+## Building and testing
 
+```bash
+npm install   # installs the dependencies and builds dist/
+npm run build # regenerates the parser and rebuilds dist/
+npm test      # builds, then runs the tests
 ```
-npm test                       # the parse specs, then highlighting and indentation
-npm run corpus -- path/to/code # error nodes over a directory of real R files
-```
-
-No corpus ships with the package, because none of that code is ours to
-redistribute. `npm run corpus` takes a directory and reports the share of files
-that parse with no error node, grouped by directory so that a project which
-drags the total down names itself.
