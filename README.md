@@ -2,15 +2,15 @@
 
 This is Exercism's fork of
 [@codincod/codemirror-lang-r](https://codeberg.org/reeven/codemirror-lang-r),
-written by CodinCod. Exercism uses it in the R editor on
-[exercism.org](https://exercism.org). Our changes live on the `exercism` branch,
-and `master` follows upstream.
+which CodinCod wrote. Exercism uses it in the R editor on
+[exercism.org](https://exercism.org). Our changes live on the `main` branch.
+Upstream's own branch is `master`.
 
 The fork adds to the completion:
 
 - It offers the names assigned in the file with `<-`, `=`, `->` and `<<-`, the
   parameters of the functions around the cursor, and loop variables. A name
-  assigned inside a function is offered only inside that function. A name
+  assigned inside a function is offered inside that function and nowhere else. A name
   assigned at the top of the file is offered everywhere.
 - It offers snippets for a function, a lambda, `if`, `if` with `else`, `for`,
   `while`, `repeat`, `switch` and `tryCatch`.
