@@ -1,30 +1,11 @@
 # @exercism/codemirror-lang-r
 
-This is Exercism's fork of
-[@codincod/codemirror-lang-r](https://codeberg.org/reeven/codemirror-lang-r),
-which CodinCod wrote. Exercism uses it in the R editor on
-[exercism.org](https://exercism.org). Our changes live on the `main` branch.
-Upstream's own branch is `master`.
-
-The fork adds to the completion:
-
-- It offers the names assigned in the file with `<-`, `=`, `->` and `<<-`, the
-  parameters of the functions around the cursor, and loop variables. A name
-  assigned inside a function is offered inside that function and nowhere else. A name
-  assigned at the top of the file is offered everywhere.
-- It offers snippets for a function, a lambda, `if`, `if` with `else`, `for`,
-  `while`, `repeat`, `switch` and `tryCatch`.
-- It offers more of base R, such as `return`, `utf8ToInt` and `bitwAnd`, and the
-  constants `T`, `F`, `pi`, `letters` and `LETTERS`.
-- It offers nothing inside strings and comments, or after `$`, `@` and `::`.
-
-The rest of this README is upstream's.
-
-[ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-r/src/branch/master/CHANGELOG.md) ]
+[ [**CHANGELOG**](CHANGELOG.md) ]
 
 This package implements R language support for the
 [CodeMirror](https://codemirror.net/) code editor, using a
 [Lezer](https://lezer.codemirror.net/) grammar ported from R's own.
+Exercism uses it in the R editor on [exercism.org](https://exercism.org).
 
 CodeMirror 6 has never shipped R. What stands in for it is the stream mode
 carried over from CodeMirror 5, which colours a keyword list and builds no
@@ -33,11 +14,7 @@ what the name under the cursor is. There is one other Lezer grammar for R on
 npm, and it reads under a third of real R: no unary minus, no `<` or `>`, no
 `:`, no `|>`, no `%in%`, no braceless body, no `\(x)`, no raw string.
 
-Written in part for [CodinCod](https://codincod.com/), a competitive coding
-platform, where it colours the editor people solve puzzles in.
-
-This code is released under an
-[MIT license](https://codeberg.org/reeven/codemirror-lang-r/src/branch/master/LICENSE).
+This code is released under an [MIT license](LICENSE).
 
 ## Install
 
@@ -60,6 +37,21 @@ const view = new EditorView({
   extensions: [basicSetup, r()]
 })
 ```
+
+## Completion
+
+`r()` includes completion for:
+
+- The names assigned in the file with `<-`, `=`, `->` and `<<-`, the
+  parameters of the functions around the cursor, and loop variables. A name
+  assigned inside a function is offered inside that function and nowhere else.
+  A name assigned at the top of the file is offered everywhere.
+- Snippets for a function, a lambda, `if`, `if` with `else`, `for`, `while`,
+  `repeat`, `switch` and `tryCatch`.
+- Base R, including `return`, `utf8ToInt` and `bitwAnd`, and the constants
+  `T`, `F`, `pi`, `letters` and `LETTERS`.
+
+Nothing is offered inside strings and comments, or after `$`, `@` and `::`.
 
 ## Coverage
 
@@ -112,3 +104,8 @@ npm install   # installs the dependencies and builds dist/
 npm run build # regenerates the parser and rebuilds dist/
 npm test      # builds, then runs the tests
 ```
+
+## Contributing
+
+Please read about how to [contribute to Exercism](https://exercism.org/docs/building).
+Be sure to read the Exercism [Code of Conduct](https://exercism.org/docs/using/legal/code-of-conduct).
