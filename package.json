@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-r",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "R language support for the CodeMirror code editor",
   "keywords": [
     "editor",
@@ -46,7 +46,7 @@
   "homepage": "https://github.com/exercism/codemirror-lang-r",
   "repository": {
     "type": "git",
-    "url": "https://github.com/exercism/codemirror-lang-r"
+    "url": "git+https://github.com/exercism/codemirror-lang-r.git"
   },
   "publishConfig": {
     "access": "public"
