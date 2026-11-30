@@ -9,6 +9,7 @@ import {
 import {syntaxTree} from "@codemirror/language"
 import {Text} from "@codemirror/state"
 import {NodeWeakMap, SyntaxNode} from "@lezer/common"
+import {onlyAtCursor} from "./typed-word"
 
 /// Snippets for the constructs people write most often in R.
 export const snippets: readonly Completion[] = [
@@ -183,7 +184,7 @@ export const localCompletionSource: CompletionSource = outsideLiterals(
     for (let pos: SyntaxNode | null = inner; pos; pos = pos.parent) {
       if (!ScopeNodes.has(pos.name)) continue
       for (const option of scopeNames(pos, context.state.doc)) {
-        if (seen.has(option.label)) continue
+        if (seen.has(option.label) || onlyAtCursor(context, option.label)) continue
         seen.add(option.label)
         options.push(option)
       }

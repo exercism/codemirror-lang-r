@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-r",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "R language support for the CodeMirror code editor",
   "keywords": [
     "editor",
